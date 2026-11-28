@@ -77,7 +77,12 @@ function writingTraceFeedback(strokes, guides, endings){
 
 function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
  const dictation=phase==='dictation';
- const characters=KANJI.filter(k=>STROKES[k.id]&&k.id!=='ichi'); // C06
+ const characters=KANJI.filter(k=>STROKES[k.id]&&k.id!=='ichi'
+  && (onComplete || profile().unlocked.includes(k.id)));
+ if(!characters.length){
+  $('#practiceStatus').textContent='この れんしゅうが できる かんじを、さきに おぼえよう。';
+  return;
+ }
  const character=characters[index];
  show('writing');
  const run=lessonRun;
@@ -95,7 +100,8 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
  nextButton.onclick=null;
  const undoButton=$('#writingUndo'), clearButton=$('#writingClear');
  const skipButton=$('#writingSkip');
- skipButton.hidden=true;
+ skipButton.textContent=onComplete?'つぎへ すすむ':'つぎのもんだいへ';
+ skipButton.hidden=Boolean(onComplete);
  const proceed=()=>{
   if(mode==='dictation')openWriting((index+1)%characters.length,'dictation');
   else openWriting(index,'dictation',mode,onComplete);
@@ -194,7 +200,7 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
    padLabel.textContent='かいた かんじ';
    feedback.textContent='ただしく かけたかな？';
    checkButton.hidden=true; // お手本を見たあとの「できた」は不要
-   nextButton.hidden=false;
+   nextButton.hidden=!onComplete;
    nextButton.onclick=onComplete||(()=>openWriting((index+1)%characters.length,mode));
    await play('writing-compare-long.wav');
    if(current())speak('ただしく かけたかな？');
@@ -228,7 +234,11 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
   if(!current())return;
   proceed();
  };
- skipButton.onclick=()=>{if(active||checking)return;proceed()};
+ skipButton.onclick=()=>{
+  if(active||checking)return;
+  if(onComplete){proceed();return;}
+  openWriting((index+1)%characters.length,mode);
+ };
  // 不正解の声(約3.6秒)が、お手本の数え上げ音声で切られないよう、その間はお手本の再生を待つ
  const animating=()=>current()&&!checking&&Date.now()>=quietUntil;
  // Let the model settle briefly before repeating the same stroke sequence.

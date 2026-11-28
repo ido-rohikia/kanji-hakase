@@ -117,7 +117,7 @@ function confusableChoice(q,i){
  if(q.kind==='reading')return (ALT_READINGS[answer.char]||[]).includes(other.reading);
  return SAME_SOUND_GROUPS.some(g=>g.includes(answer.char)&&g.includes(other.char));
 }
-function renderQuiz(replayStroke=false){show('quiz');state.answering=false;const q=state.quiz[state.quizIndex],k=KANJI[q.answer],index=state.quizIndex,cue=k.cue||k.reading;$('#quizCounter').textContent=`${state.quizIndex+1} / ${state.quiz.length}`;$('#quizType').classList.toggle('pair-quiz-type',q.kind==='pair');$('#quizType').textContent=q.kind==='sound'?'よみ → かんじ':'かんじ → よみ';$('#quizPrompt').textContent=q.kind==='sound'?`「${cue}」は、どの かんじ？`:`「${k.char}」は、なんと よむ？`;$('#quizSound').style.display='none';$('#quizFeedback').textContent='';
+function renderQuiz(replayStroke=false){show('quiz');$('#quizSkip').hidden=!state.practice;state.answering=false;const q=state.quiz[state.quizIndex],k=KANJI[q.answer],index=state.quizIndex,cue=k.cue||k.reading;$('#quizCounter').textContent=`${state.quizIndex+1} / ${state.quiz.length}`;$('#quizType').classList.toggle('pair-quiz-type',q.kind==='pair');$('#quizType').textContent=q.kind==='sound'?'よみ → かんじ':'かんじ → よみ';$('#quizPrompt').textContent=q.kind==='sound'?`「${cue}」は、どの かんじ？`:`「${k.char}」は、なんと よむ？`;$('#quizSound').style.display='none';$('#quizFeedback').textContent='';
  if(q.kind==='pair'){renderPairQuestion(q);return}
  if(q.kind==='stroke'){renderStrokeQuestion(q,!state.practice||replayStroke);return}
  if(q.kind==='context'){renderContextChoices(q,index);return}
@@ -155,7 +155,13 @@ function renderContextChoices(question,index){
  state.quizLine=instruction.textContent;/* N09: 選択肢は読み上げない */
  repeatQuizLine(index);
 }
-async function answer(i,button){if(state.answering)return;state.answering=true;const q=state.quiz[state.quizIndex],k=KANJI[q.answer],ok=i===q.answer;noteAnswer(q,ok);if(ok){$$('#choices button').forEach(b=>b.disabled=true);button.classList.add('correct');state.score++;$('#quizFeedback').textContent='せいかい！ よくできたね。';const completed=await play(COMMON.correct);if(!completed||state.step!=='quiz')return;if(CORRECT_PRAISE){const said=await speak(CORRECT_PRAISE);if(!said||state.step!=='quiz')return}await wait(350);state.quizIndex++;state.quizIndex<state.quiz.length?renderQuiz():finishQuiz()}else{button.disabled=true;button.classList.add('wrong');state.mistakes++;$('#quizFeedback').textContent=q.kind==='sound'?`ヒント：「${k.reading}」の かたちは どれかな？`:q.kind==='pair'?'ヒント：□の うえの よみを みてみよう。':q.kind==='stroke'?'ヒント：かきじゅんを おもいだそう。':q.kind==='context'?'ヒント：まえと うしろの ことばも みてみよう。':'ヒント：えを おもいだして、もういちど えらぼう。';state.answering=false;const completed=await play(COMMON.retry);if(completed&&state.step==='quiz'&&!state.answering){$('#quizFeedback').textContent='もういちど えらんでね。';button.classList.remove('wrong');repeatQuizLine(state.quizIndex)}}}
+function advanceQuiz(){
+ state.quizIndex++;
+ if(state.quizIndex<state.quiz.length)renderQuiz();
+ else finishQuiz();
+}
+$('#quizSkip').onclick=()=>{if(state.practice&&state.step==='quiz')advanceQuiz();};
+async function answer(i,button){const run=lessonRun;if(state.answering)return;state.answering=true;const q=state.quiz[state.quizIndex],k=KANJI[q.answer],ok=i===q.answer;noteAnswer(q,ok);if(ok){$$('#choices button').forEach(b=>b.disabled=true);button.classList.add('correct');state.score++;$('#quizFeedback').textContent='せいかい！ よくできたね。';const completed=await play(COMMON.correct);if(!completed||lessonRun!==run)return;if(CORRECT_PRAISE){const said=await speak(CORRECT_PRAISE);if(!said||state.step!=='quiz')return}await wait(350);if(lessonRun===run)advanceQuiz()}else{button.disabled=true;button.classList.add('wrong');state.mistakes++;$('#quizFeedback').textContent=q.kind==='sound'?`ヒント：「${k.reading}」の かたちは どれかな？`:q.kind==='pair'?'ヒント：□の うえの よみを みてみよう。':q.kind==='stroke'?'ヒント：かきじゅんを おもいだそう。':q.kind==='context'?'ヒント：まえと うしろの ことばも みてみよう。':'ヒント：えを おもいだして、もういちど えらぼう。';state.answering=false;const completed=await play(COMMON.retry);if(completed&&lessonRun===run&&!state.answering){$('#quizFeedback').textContent='もういちど えらんでね。';button.classList.remove('wrong');repeatQuizLine(state.quizIndex)}}}
 function finishQuiz(){
  if(!state.practice){
   const character=KANJI[state.lesson];
@@ -168,10 +174,10 @@ function finishQuiz(){
  finish();
 }
 function finish(writingCount=0){if(state.practice){
- const count=state.quiz.length;
+ const count=state.score;
  if(count===10){celebrateSession('10もん がんばったね。');return}
  show('home');
- $('#practiceStatus').textContent=count+'もん れんしゅうしたよ！';
+ $('#practiceStatus').textContent=count?count+'もん れんしゅうしたよ！':'れんしゅうを おわったよ。';
  return;
 }const p=profile(),k=KANJI[state.lesson],isNew=!p.unlocked.includes(k.id),now=new Date();if(isNew)p.unlocked.push(k.id);p.history.unshift({date:now.toISOString(),kanji:k.char,id:k.id,mistakes:state.mistakes});p.history=p.history.slice(0,60);const previous=p.stats[k.id]||{attempts:0,mistakes:0,cleanStreak:0};p.stats[k.id]={attempts:previous.attempts+1,mistakes:previous.mistakes+state.mistakes,lastMistakes:state.mistakes,cleanStreak:state.mistakes===0?(previous.cleanStreak||0)+1:0,lastPracticed:now.toISOString()};save();show('result');$('#resultTitle').textContent=isNew?'あたらしい かんじを おぼえたよ！':'もういちど できたね！';$('#resultSummary').textContent=`「${k.char}（${k.reading}）」を ${state.quiz.length+writingCount}もん れんしゅうしたよ。`;$('#resultBadges').innerHTML=`<div class="badge">${k.char}</div>`;sessionCompleted++;if(sessionCompleted>=10){celebrateSession();return}const hasNext=KANJI.some(x=>!p.unlocked.includes(x.id)),next=$('#nextNewButton');next.hidden=false;next.textContent=hasNext?'つぎの かんじ':'べつの かんじへ';next.dataset.action=hasNext?'next-new':'review-other';const line=isNew?(hasNext?'あたらしいかんじをおぼえたよ！つぎのかんじにいく？':'あたらしいかんじをおぼえたよ！べつのかんじも、れんしゅうする？'):'もういちどできたね！つぎは、べつのかんじをれんしゅうする？';speak(line,true)}
 function renderAlbum(){show('album');const learned=profile().unlocked.map(id=>KANJI.find(k=>k.id===id)).filter(Boolean);$('#albumGrid').innerHTML=learned.length?learned.map(k=>`<button class="album-card" data-replay="${k.id}" aria-label="${k.char}、${k.reading}を ふくしゅう"><span class="kanji">${k.char}</span><small>${k.reading}</small></button>`).join(''):'<p class="empty-album">まだ かんじは ありません。ひとつ おぼえると ここに ならぶよ。</p>';$$('[data-replay]').forEach(b=>b.onclick=()=>{state.lesson=KANJI.findIndex(k=>k.id===b.dataset.replay);renderLesson()})}
