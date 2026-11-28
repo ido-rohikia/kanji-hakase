@@ -208,7 +208,8 @@ img, svg { pointer-events:none; }
 
 .writing-panels.writing-comparison {
   grid-template-columns: repeat(2,minmax(0,1fr));
-  width: min(100%,64rem);
+  width: min(100%,36rem,max(14rem,calc(200vh - 37rem)));
+  width: min(100%,36rem,max(14rem,calc(200dvh - 37rem)));
 }
 
 #homeView { position: relative; padding-bottom: 5rem; }
