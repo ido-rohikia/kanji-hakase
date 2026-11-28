@@ -207,13 +207,24 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('wheel', e => {
  if (e.ctrlKey && !adultControl(e.target)) e.preventDefault();
 }, {passive:false});
-$('#fullscreenButton').onclick = async () => {
+const fullscreenButton = $('#fullscreenButton');
+const standalone = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+const isIPad = /iPad/.test(navigator.userAgent) ||
+ (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function updateFullscreenButton() {
+ fullscreenButton.hidden = standalone || !!document.fullscreenElement;
+}
+updateFullscreenButton();
+if (isIPad) fullscreenButton.textContent = 'ホーム画面に追加するには';
+fullscreenButton.onclick = async () => {
+ if (isIPad) {
+  window.alert('Safariの共有ボタンから「ホーム画面に追加」を選んでね。次からはホーム画面のアイコンでひらけるよ。');
+  return;
+ }
  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); }
- catch { $('#fullscreenButton').textContent = '全画面は F11キー'; }
+ catch { fullscreenButton.textContent = '全画面は F11キー'; }
 };
-document.addEventListener('fullscreenchange', () => {
- $('#fullscreenButton').hidden = !!document.fullscreenElement;
-});
+document.addEventListener('fullscreenchange', updateFullscreenButton);
 show('home');
 playHomeIntro();
 
