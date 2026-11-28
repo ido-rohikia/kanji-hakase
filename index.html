@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#fff7e8">
+  <title>かんじはかせになろう！</title>
+  <link rel="stylesheet" href="styles.css?v=home-final">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <button class="brand" hidden data-action="home" aria-label="ホームへ">✦ <span>かんじはかせ</span></button>
+      <div class="progress" aria-label="学習進捗"><span id="progressFill"></span></div>
+      <button id="topNavigation" class="icon-button" data-action="album">アルバム</button>
+    </header>
+
+    <section id="homeView" class="view active">
+      <div class="hero-copy">
+        <p class="eyebrow">ティニピンせんせいと たのしくまなぼう</p>
+        <h1>かんじはかせに<br>なろう！</h1>
+        <div class="hero-actions">
+          <button class="primary big" data-action="start">1つづつかんじをまなぶ</button>
+          <button class="secondary big" data-action="freeplay">まなんだかんじ</button>
+        </div>
+        <div class="hero-actions" aria-label="れんしゅう">
+          <button class="secondary" data-action="practice-pair">はんたいご・たいおうご</button>
+          <button class="secondary" data-action="practice-context">ぶんの なかの よみ</button>
+          <button class="secondary" data-action="practice-stroke">かきじゅん</button>
+          <button class="secondary" data-action="practice-writing">なぞりがき</button>
+          <button class="secondary" data-action="practice-dictation">かきとり</button>
+        </div>
+        <p id="practiceStatus" role="status"></p>
+        <p class="adult-hint">おとなの方へ：せっていは Ctrl+Shift+S（Macでも control キー）</p>
+      </div>
+      <div class="teacher-stage" aria-label="ティニせんせい">
+        <div class="spark s1">✦</div><div class="spark s2">✧</div>
+        <img class="teacher-image" src="assets/images/hachuping-teacher.png" alt="ハチュピン風の先生">
+        <div class="speech-bubble">いっしょに<br>やってみよう！</div>
+      </div>
+      <button class="secondary" id="fullscreenButton">全画面にする</button>
+    </section>
+
+    <section id="learnView" class="view learn-layout">
+      <aside class="teacher-panel">
+        <img class="teacher-image mini" src="assets/images/hachuping-teacher.png" alt="先生">
+        <div id="teacherText" class="teacher-text" aria-live="polite"></div>
+      </aside>
+      <div class="lesson-card">
+        <div class="lesson-head"><span id="lessonCount"></span><span id="lessonTag">かたちと いみ</span></div>
+        <div class="meaning-stage">
+          <div id="originAnimation" class="origin-animation"></div>
+          <div id="pairFrame" class="pair-frame" aria-hidden="true">
+            <div class="pair-side"><span class="stage-label">え</span><div id="pairArt" class="pair-art"></div></div>
+            <div class="pair-arrow">→</div>
+            <div class="pair-side"><span class="stage-label">かんじ</span><div id="pairKanji" class="pair-kanji"></div></div>
+          </div>
+          <div class="origin-frame object-frame" aria-hidden="true">
+            <span class="stage-label">1　ものの かたち</span>
+            <div id="objectArt" class="stage-art"></div>
+          </div>
+          <div class="origin-frame old-frame" aria-hidden="true">
+            <span class="stage-label">2　むかしの かたち</span>
+            <div id="meaningArt" class="stage-art"></div>
+          </div>
+          <div class="origin-frame kanji-frame">
+            <span class="stage-label">3　いまの かんじ</span>
+            <div id="bigKanji" class="big-kanji"></div>
+          </div>
+        </div>
+        <div class="reading-row"><strong id="reading"></strong><span id="meaning"></span></div>
+        <button id="nextButton" class="primary" data-action="next">つぎへ</button>
+        <div id="previewControls" class="preview-controls" hidden aria-label="かんじを順番に見る">
+          <p id="previewPosition" aria-live="polite"></p>
+          <div class="preview-buttons">
+            <button class="secondary" id="previewPrevious" data-action="preview-previous">まえの かんじへ</button>
+            <button class="primary" id="previewNext" data-action="preview-next">つぎの かんじへ</button>
+            <button class="secondary" data-action="preview-first">はじめにもどる</button>
+            <button class="secondary" id="previewVoice" data-action="preview-voice">おとを だす</button>
+            <button class="ghost" data-action="preview-close">みるのを おわる</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="quizView" class="view quiz-layout">
+      <div class="quiz-top">
+        <span id="quizType" class="pill"></span>
+        <span id="quizCounter"></span>
+      </div>
+      <div class="quiz-main">
+        <img class="teacher-image mini" src="assets/images/hachuping-teacher.png" alt="先生">
+        <div>
+          <h2 id="quizPrompt"></h2>
+          <button id="quizSound" class="sound-orb" data-action="quiz-sound">♪</button>
+        </div>
+      </div>
+      <div id="choices" class="choices"></div>
+      <p id="quizFeedback" class="feedback" aria-live="assertive"></p>
+    </section>
+
+    <section id="writingView" class="view result-layout">
+      <h2 id="writingTitle">かんじを かいてみよう</h2>
+      <p id="writingInstruction" hidden>□のかんじをかいてみよう</p>
+      <p id="writingPrompt" hidden></p>
+      <div class="writing-panels">
+        <div>
+          <p>おてほん</p>
+          <svg id="writingModel" viewBox="0 0 100 100" role="img"></svg>
+        </div>
+        <div>
+          <p id="writingPadLabel">なぞって かこう</p>
+          <svg id="writingPad" viewBox="0 0 100 100" role="img" aria-labelledby="writingPadLabel"></svg>
+        </div>
+      </div>
+      <p id="writingFeedback" role="status"></p>
+      <div class="writing-actions">
+        <button class="secondary" id="writingModeToggle">かきとりへ</button>
+        <button class="secondary" id="writingUndo">ひとつ もどす</button>
+        <button class="secondary" id="writingClear">ぜんぶ けす</button>
+        <button class="primary" id="writingCheck">できた</button>
+        <button class="secondary" id="writingSkip" hidden>つぎへ すすむ</button>
+        <button class="primary" id="writingNext" hidden>つぎの かんじ</button>
+      </div>
+    </section>
+    <section id="celebrationView" class="view result-layout" aria-live="polite">
+      <div class="celebration-art">
+        <img src="assets/images/stampin.png" alt="スタンピン">
+        <div class="celebration-seal">よく<br>できました</div>
+      </div>
+      <h1>おめでとう！</h1>
+      <p id="celebrationMessage">10この かんじを がんばったね。</p>
+      <p>きょうは ここで ひとやすみ。</p>
+      <button class="primary big" id="celebrationHome" type="button">はじめに もどる</button>
+    </section>
+    <section id="resultView" class="view result-layout">
+      <div class="celebration-art result-art">
+        <img src="assets/images/stampin.png" alt="スタンピン">
+        <div class="celebration-seal">たいへん<br>よく<br>できました</div>
+      </div>
+      <h2 id="resultTitle">ひとつ おぼえたよ！</h2>
+      <p id="resultSummary"></p>
+      <div id="resultBadges" class="badge-row"></div>
+      <div class="result-actions">
+        <button id="nextNewButton" class="primary" data-action="next-new">つぎの かんじ</button>
+        <button class="secondary" data-action="repeat-char">まえの かんじを もういっかい</button>
+        <button class="ghost" data-action="home">おしまい</button>
+      </div>
+    </section>
+
+    <section id="albumView" class="view">
+      <div class="section-title"><div><span class="eyebrow">あつめた漢字</span><h2>かんじアルバム</h2></div></div>
+      <div id="albumGrid" class="album-grid"></div>
+    </section>
+
+    <section id="settingsView" class="view">
+      <div class="section-title"><div><span class="eyebrow">おとなの方へ</span><h2>設定とバックアップ</h2></div><button class="secondary" data-action="home">もどる</button></div>
+      <div class="settings-card">
+        <button class="primary" data-action="parent-preview">80字のアニメーションを順番に確認</button>
+        <p>クイズなしで前後の漢字へ移動できます。学習履歴は変わりません。80字学習済みのお子さんはトップ画面からも開けます。</p>
+        <label>学習する子 <select id="profileSelect"><option value="tama">たまちゃん</option><option value="mado">まどちゃん</option></select></label>
+        <label>問題の選択肢 <select id="choiceCount"><option value="1">1択</option><option value="2">2択</option><option value="3" selected>3択</option></select></label>
+        <label class="toggle"><input id="autoVoice" type="checkbox" checked><span>選択肢を表示時に読み上げる</span></label>
+        <div class="settings-actions"><button class="secondary" data-action="export">履歴を書き出す</button><label class="secondary file-button">履歴を読み込む<input id="importFile" type="file" accept="application/json"></label></div>
+        <div class="reset-profile"><button class="danger-button" data-action="reset-profile">選択中の子の履歴をリセット</button><span id="profileStatus"></span></div>
+        <p>履歴はこの端末内に保存されます。書き出したJSONを別端末で読み込むと引き継げます。</p>
+      </div>
+    </section>
+  </main>
+  <script src="shared-art.js?v=parent-review-2"></script>
+  <script src="extra-kanji.js?v=parent-review-2"></script>
+  <script src="origin-lessons.js?v=parent-review-2"></script>
+  <script src="reviewed-lessons.js?v=parent-review-2"></script>
+  <script src="stroke-data-76.js?v=1"></script>
+  <script src="reading-data-76.js?v=1"></script>
+  <script src="stroke-practice.js?v=5"></script>
+  <script src="practice-modes.js?v=4"></script>
+  <script src="writing-practice.js?v=11"></script>
+  <script src="app.js?v=home-final"></script>
+</body>
+</html>
