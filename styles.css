@@ -224,3 +224,6 @@ img, svg { pointer-events:none; }
 #resultBadges{display:flex;justify-content:center;gap:20px}
 /* C05: おとな向けの小さな案内（目立たせない） */
 .adult-hint{margin:14px 0 0;font-size:12px;color:#a89aa3}
+
+.home-profiles { display: flex; flex-wrap: wrap; gap: .65rem; }
+.home-profiles [aria-pressed="true"] { background: #ffe0e9; border-color: #c35679; }

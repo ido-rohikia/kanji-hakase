@@ -62,7 +62,7 @@ function normalizeProfile(value={}){return{unlocked:Array.isArray(value.unlocked
 function loadStore(){try{const raw=JSON.parse(localStorage.getItem('kanjiHakase')||'{}'),legacy=normalizeProfile({unlocked:raw.unlocked,history:raw.history}),profiles=raw.profiles&&typeof raw.profiles==='object'?raw.profiles:{tama:legacy,mado:blankProfile()};return{activeProfile:['tama','mado'].includes(raw.activeProfile)?raw.activeProfile:'tama',profiles:{tama:normalizeProfile(profiles.tama),mado:normalizeProfile(profiles.mado)},settings:{choices:Math.max(2,Math.min(3,Number(raw.settings?.choices)||3)),autoVoice:raw.settings?.autoVoice!==false}}}catch{return{activeProfile:'tama',profiles:{tama:blankProfile(),mado:blankProfile()},settings:{choices:3,autoVoice:true}}}}
 function profile(){return store.profiles[store.activeProfile]}
 function save(){localStorage.setItem('kanjiHakase',JSON.stringify(store))}
-function show(name){lessonRun++;if(name!=="learn")previewMode=false;$(".brand").hidden=name==="home";$("#previewControls").hidden=!previewMode;$("#nextButton").hidden=previewMode;clearTimeout(celebrationTimer);if(name!=='quiz')state.practice=false;if(name==='home'){sessionCompleted=0;state.practice=false;$('#practiceStatus').textContent=''}state.audioToken++;if(state.currentAudio){state.currentAudio.pause();state.currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();$$('.view').forEach(v=>v.classList.remove('active'));$('#'+name+'View').classList.add('active');state.step=name;$('#progressFill').style.width=name==='learn'?'30%':name==='quiz'?`${45+(state.quizIndex/state.quiz.length)*45}%`:name==='result'?'100%':'0%';const nav=$('#topNavigation');nav.hidden=name==='home';nav.textContent='はじめにもどる';nav.dataset.action='home'}
+function show(name){lessonRun++;if(name!=="learn")previewMode=false;$(".brand").hidden=name==="home";$("#previewControls").hidden=!previewMode;$("#nextButton").hidden=previewMode;clearTimeout(celebrationTimer);if(name!=='quiz')state.practice=false;if(name==='home'){updateHomeProfiles();sessionCompleted=0;state.practice=false;$('#practiceStatus').textContent=''}state.audioToken++;if(state.currentAudio){state.currentAudio.pause();state.currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();$$('.view').forEach(v=>v.classList.remove('active'));$('#'+name+'View').classList.add('active');state.step=name;$('#progressFill').style.width=name==='learn'?'30%':name==='quiz'?`${45+(state.quizIndex/state.quiz.length)*45}%`:name==='result'?'100%':'0%';const nav=$('#topNavigation');nav.hidden=name==='home';nav.textContent='はじめにもどる';nav.dataset.action='home'}
 function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
 function play(file){const token=++state.audioToken;if(state.currentAudio)state.currentAudio.pause();if('speechSynthesis'in window)speechSynthesis.cancel();return new Promise(resolve=>{const audio=new Audio(A+file);state.currentAudio=audio;let settled=false;const done=ok=>{if(settled)return;settled=true;if(state.currentAudio===audio)state.currentAudio=null;resolve(ok&&token===state.audioToken)};audio.addEventListener('ended',()=>done(true),{once:true});audio.addEventListener('error',()=>done(false),{once:true});audio.play().catch(()=>done(false))})}
 function speak(text,force=false){text=String(text).replace(/□に はいる/g,'しかくに あてはまる').replace(/□/g,'しかく');if((!force&&!store.settings.autoVoice)||!('speechSynthesis'in window))return Promise.resolve(true);const token=++state.audioToken;if(state.currentAudio){state.currentAudio.pause();state.currentAudio=null}speechSynthesis.cancel();return new Promise(resolve=>{const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';u.rate=.82;u.pitch=1.25;u.onend=u.onerror=()=>resolve(token===state.audioToken);speechSynthesis.speak(u)})}
@@ -209,7 +209,29 @@ function resetProfile(){const name=store.activeProfile==='tama'?'たまちゃん
 function exportData(){const blob=new Blob([JSON.stringify(store,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kanji-hakase-backup.json';a.click();URL.revokeObjectURL(a.href)}
 function action(name){({'practice-writing':()=>openWriting(),'practice-dictation':()=>openWriting(0,'dictation'),'practice-pair':()=>startPractice('pair'),'practice-context':()=>startPractice('context'),'practice-stroke':()=>startPractice('stroke'),'parent-preview':()=>openPreview('settings'),'preview-voice':()=>{if(previewMode){previewMuted=!previewMuted;renderLesson()}},'preview-next':()=>movePreview(1),'preview-previous':()=>movePreview(-1),'preview-first':()=>{if(previewMode){state.lesson=0;renderLesson()}},'preview-close':()=>{if(previewReturn==='settings')renderSettings();else show('home')},home:()=>show('home'),album:renderAlbum,settings:renderSettings,start,freeplay:renderAlbum,next:beginQuiz,'next-new':()=>{state.lesson=firstNewIndex();renderLesson()},'review-other':()=>{state.lesson=nextReviewIndex(state.lesson);renderLesson()},'repeat-char':renderLesson,'reset-profile':resetProfile,export:exportData}[name]||(()=>{}))()}
 $$('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));
-$('#profileSelect').onchange=e=>{store.activeProfile=e.target.value;save();updateProfileStatus();renderLearnedFlags()};$('#choiceCount').onchange=e=>{store.settings.choices=Number(e.target.value);save()};$('#autoVoice').onchange=e=>{store.settings.autoVoice=e.target.checked;save()};$('#importFile').onchange=e=>{const r=new FileReader();r.onload=()=>{try{const parsed=JSON.parse(r.result);if(!parsed||typeof parsed!=='object')throw Error();localStorage.setItem('kanjiHakase',JSON.stringify(parsed));store=loadStore();renderSettings();alert('履歴を読み込みました')}catch{alert('読み込めませんでした')}};if(e.target.files[0])r.readAsText(e.target.files[0])};
+function updateHomeProfiles(){
+ for(const button of $$('[data-home-profile]')){
+  button.setAttribute('aria-pressed',String(button.dataset.homeProfile===store.activeProfile));
+ }
+}
+function selectProfile(id){
+ if(id!=='tama'&&id!=='mado')return;
+ store.activeProfile=id;
+ save();
+ updateHomeProfiles();
+}
+for(const button of $$('[data-home-profile]')){
+ button.onclick=()=>{
+  selectProfile(button.dataset.homeProfile);
+  $('#practiceStatus').textContent='';
+ };
+}
+$('#profileSelect').onchange=e=>{
+ selectProfile(e.target.value);
+ updateProfileStatus();
+ renderLearnedFlags();
+};
+$('#choiceCount').onchange=e=>{store.settings.choices=Number(e.target.value);save()};$('#autoVoice').onchange=e=>{store.settings.autoVoice=e.target.checked;save()};$('#importFile').onchange=e=>{const r=new FileReader();r.onload=()=>{try{const parsed=JSON.parse(r.result);if(!parsed||typeof parsed!=='object')throw Error();localStorage.setItem('kanjiHakase',JSON.stringify(parsed));store=loadStore();renderSettings();alert('履歴を読み込みました')}catch{alert('読み込めませんでした')}};if(e.target.files[0])r.readAsText(e.target.files[0])};
 window.addEventListener('keydown',e=>{if(e.ctrlKey&&!e.metaKey&&e.shiftKey&&e.key.toLowerCase()==='s'){e.preventDefault();renderSettings()}},{capture:true});
 // Keep accidental dragging, long presses and double clicks from selecting content.
 const adultControl = target => target instanceof Element && !!target.closest('#settingsView');
