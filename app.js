@@ -181,13 +181,35 @@ function finish(writingCount=0){if(state.practice){
  return;
 }const p=profile(),k=KANJI[state.lesson],isNew=!p.unlocked.includes(k.id),now=new Date();if(isNew)p.unlocked.push(k.id);p.history.unshift({date:now.toISOString(),kanji:k.char,id:k.id,mistakes:state.mistakes});p.history=p.history.slice(0,60);const previous=p.stats[k.id]||{attempts:0,mistakes:0,cleanStreak:0};p.stats[k.id]={attempts:previous.attempts+1,mistakes:previous.mistakes+state.mistakes,lastMistakes:state.mistakes,cleanStreak:state.mistakes===0?(previous.cleanStreak||0)+1:0,lastPracticed:now.toISOString()};save();show('result');$('#resultTitle').textContent=isNew?'あたらしい かんじを おぼえたよ！':'もういちど できたね！';$('#resultSummary').textContent=`「${k.char}（${k.reading}）」を ${state.quiz.length+writingCount}もん れんしゅうしたよ。`;$('#resultBadges').innerHTML=`<div class="badge">${k.char}</div>`;sessionCompleted++;if(sessionCompleted>=10){celebrateSession();return}const hasNext=KANJI.some(x=>!p.unlocked.includes(x.id)),next=$('#nextNewButton');next.hidden=false;next.textContent=hasNext?'つぎの かんじ':'べつの かんじへ';next.dataset.action=hasNext?'next-new':'review-other';const line=isNew?(hasNext?'あたらしいかんじをおぼえたよ！つぎのかんじにいく？':'あたらしいかんじをおぼえたよ！べつのかんじも、れんしゅうする？'):'もういちどできたね！つぎは、べつのかんじをれんしゅうする？';speak(line,true)}
 function renderAlbum(){show('album');const learned=profile().unlocked.map(id=>KANJI.find(k=>k.id===id)).filter(Boolean);$('#albumGrid').innerHTML=learned.length?learned.map(k=>`<button class="album-card" data-replay="${k.id}" aria-label="${k.char}、${k.reading}を ふくしゅう"><span class="kanji">${k.char}</span><small>${k.reading}</small></button>`).join(''):'<p class="empty-album">まだ かんじは ありません。ひとつ おぼえると ここに ならぶよ。</p>';$$('[data-replay]').forEach(b=>b.onclick=()=>{state.lesson=KANJI.findIndex(k=>k.id===b.dataset.replay);renderLesson()})}
-function renderSettings(){show('settings');$('#profileSelect').value=store.activeProfile;$('#choiceCount').value=store.settings.choices;$('#autoVoice').checked=store.settings.autoVoice;updateProfileStatus()}
+function renderSettings(){show('settings');$('#profileSelect').value=store.activeProfile;$('#choiceCount').value=store.settings.choices;$('#autoVoice').checked=store.settings.autoVoice;updateProfileStatus();renderLearnedFlags()}
 function updateProfileStatus(){const p=profile(),name=store.activeProfile==='tama'?'たまちゃん':'まどちゃん';$('#profileStatus').textContent=`${name}：${p.unlocked.length}もじ がくしゅうずみ`}
-function resetProfile(){const name=store.activeProfile==='tama'?'たまちゃん':'まどちゃん';if(!confirm(`${name}の がくしゅうきろくを すべて けしますか？`))return;store.profiles[store.activeProfile]=blankProfile();save();updateProfileStatus();alert(`${name}の きろくを リセットしました`)}
+function setLearnedFlag(p, id, checked){
+ if(checked && !p.unlocked.includes(id))p.unlocked.push(id);
+ if(!checked)p.unlocked=p.unlocked.filter(learnedId=>learnedId!==id);
+}
+function renderLearnedFlags(){
+ const active=store.activeProfile,p=profile();
+ const labels=KANJI.map(({id,char})=>{
+  const label=document.createElement('label');
+  const input=document.createElement('input');
+  input.type='checkbox';
+  input.checked=p.unlocked.includes(id);
+  input.onchange=()=>{
+   if(store.activeProfile!==active || profile()!==p)return;
+   setLearnedFlag(p,id,input.checked);
+   save();
+   updateProfileStatus();
+  };
+  label.append(char,input);
+  return label;
+ });
+ $('#learnedKanjiFlags').replaceChildren(...labels);
+}
+function resetProfile(){const name=store.activeProfile==='tama'?'たまちゃん':'まどちゃん';if(!confirm(`${name}の がくしゅうきろくを すべて けしますか？`))return;store.profiles[store.activeProfile]=blankProfile();save();updateProfileStatus();renderLearnedFlags();alert(`${name}の きろくを リセットしました`)}
 function exportData(){const blob=new Blob([JSON.stringify(store,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kanji-hakase-backup.json';a.click();URL.revokeObjectURL(a.href)}
 function action(name){({'practice-writing':()=>openWriting(),'practice-dictation':()=>openWriting(0,'dictation'),'practice-pair':()=>startPractice('pair'),'practice-context':()=>startPractice('context'),'practice-stroke':()=>startPractice('stroke'),'parent-preview':()=>openPreview('settings'),'preview-voice':()=>{if(previewMode){previewMuted=!previewMuted;renderLesson()}},'preview-next':()=>movePreview(1),'preview-previous':()=>movePreview(-1),'preview-first':()=>{if(previewMode){state.lesson=0;renderLesson()}},'preview-close':()=>{if(previewReturn==='settings')renderSettings();else show('home')},home:()=>show('home'),album:renderAlbum,settings:renderSettings,start,freeplay:renderAlbum,next:beginQuiz,'next-new':()=>{state.lesson=firstNewIndex();renderLesson()},'review-other':()=>{state.lesson=nextReviewIndex(state.lesson);renderLesson()},'repeat-char':renderLesson,'reset-profile':resetProfile,export:exportData}[name]||(()=>{}))()}
 $$('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));
-$('#profileSelect').onchange=e=>{store.activeProfile=e.target.value;save();updateProfileStatus()};$('#choiceCount').onchange=e=>{store.settings.choices=Number(e.target.value);save()};$('#autoVoice').onchange=e=>{store.settings.autoVoice=e.target.checked;save()};$('#importFile').onchange=e=>{const r=new FileReader();r.onload=()=>{try{const parsed=JSON.parse(r.result);if(!parsed||typeof parsed!=='object')throw Error();localStorage.setItem('kanjiHakase',JSON.stringify(parsed));store=loadStore();renderSettings();alert('履歴を読み込みました')}catch{alert('読み込めませんでした')}};if(e.target.files[0])r.readAsText(e.target.files[0])};
+$('#profileSelect').onchange=e=>{store.activeProfile=e.target.value;save();updateProfileStatus();renderLearnedFlags()};$('#choiceCount').onchange=e=>{store.settings.choices=Number(e.target.value);save()};$('#autoVoice').onchange=e=>{store.settings.autoVoice=e.target.checked;save()};$('#importFile').onchange=e=>{const r=new FileReader();r.onload=()=>{try{const parsed=JSON.parse(r.result);if(!parsed||typeof parsed!=='object')throw Error();localStorage.setItem('kanjiHakase',JSON.stringify(parsed));store=loadStore();renderSettings();alert('履歴を読み込みました')}catch{alert('読み込めませんでした')}};if(e.target.files[0])r.readAsText(e.target.files[0])};
 window.addEventListener('keydown',e=>{if(e.ctrlKey&&!e.metaKey&&e.shiftKey&&e.key.toLowerCase()==='s'){e.preventDefault();renderSettings()}},{capture:true});
 // Keep accidental dragging, long presses and double clicks from selecting content.
 const adultControl = target => target instanceof Element && !!target.closest('#settingsView');

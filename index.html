@@ -162,6 +162,11 @@
       <div class="settings-card">
         <button class="primary" data-action="parent-preview">80字のアニメーションを順番に確認</button>
         <p>クイズなしで前後の漢字へ移動できます。学習履歴は変わりません。80字学習済みのお子さんはトップ画面からも開けます。</p>
+        <details>
+          <summary>学習済みの漢字を設定</summary>
+          <p>選択中のお子さんの学習済みフラグだけを変更します。問題ごとの履歴は残ります。</p>
+          <div id="learnedKanjiFlags" aria-label="学習済みの漢字" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(4rem,1fr));gap:.5rem"></div>
+        </details>
         <label>学習する子 <select id="profileSelect"><option value="tama">たまちゃん</option><option value="mado">まどちゃん</option></select></label>
         <label>問題の選択肢 <select id="choiceCount"><option value="1">1択</option><option value="2">2択</option><option value="3" selected>3択</option></select></label>
         <label class="toggle"><input id="autoVoice" type="checkbox" checked><span>選択肢を表示時に読み上げる</span></label>
@@ -180,6 +185,6 @@
   <script src="stroke-practice.js?v=5"></script>
   <script src="practice-modes.js?v=4"></script>
   <script src="writing-practice.js?v=practice-skip-1"></script>
-  <script src="app.js?v=practice-skip-1"></script>
+  <script src="app.js?v=learned-flags-1"></script>
 </body>
 </html>
