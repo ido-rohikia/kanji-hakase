@@ -249,8 +249,8 @@ const EXTRA_KANJI = [
   {
     "id": "shutsu",
     "char": "出",
-    "reading": "しゅつ",
-    "cue": "しゅつ"
+    "reading": "でる",
+    "cue": "でる"
   },
   {
     "id": "tatsu",

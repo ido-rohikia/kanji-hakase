@@ -32,6 +32,8 @@ const KANJI_AUDIO = [
 ];
 KANJI.forEach((item, index) => { item.audio = KANJI_AUDIO[index]; });
 KANJI.push(...EXTRA_KANJI);
+// v8: all 61 additional kanji have dedicated origin narration recordings.
+EXTRA_KANJI.forEach(item => { item.audio = `hachupin_origin_${item.id}.mp3`; });
 const ORIGIN_STAGES={
  me:{object:`<svg viewBox="0 0 500 300"><path d="M70 150Q250 20 430 150Q250 280 70 150Z" fill="#fff" stroke="#8d718d" stroke-width="20"/><ellipse cx="250" cy="150" rx="72" ry="92" fill="#9670b2"/><circle cx="250" cy="150" r="38" fill="#2f2840"/><circle cx="225" cy="120" r="14" fill="#fff"/></svg>`,old:`<svg viewBox="0 0 500 300"><path d="M250 25Q350 150 250 275Q150 150 250 25Z" fill="#fff" stroke="#806287" stroke-width="22"/><ellipse cx="250" cy="150" rx="42" ry="62" fill="#806287"/><path d="M185 100h130M182 200h136" stroke="#806287" stroke-width="18" stroke-linecap="round"/></svg>`},
  mimi:{object:`<svg viewBox="0 0 500 300"><path d="M175 28C90 50 82 245 190 274C305 305 392 230 377 110C366 24 270 3 175 28Z" fill="#ffd4c2"/><path d="M280 68C370 50 398 132 355 181C330 210 341 255 285 257C228 260 220 212 250 190C280 169 326 172 329 128C332 91 294 91 278 113C263 135 267 165 243 173" fill="none" stroke="#d9817d" stroke-width="23" stroke-linecap="round"/></svg>`,old:`<svg viewBox="0 0 500 300"><path d="M175 32H335M195 35v232M195 78h145M195 135h118M195 195h132M195 258h158" fill="none" stroke="#b86d72" stroke-width="22" stroke-linecap="round"/><path d="M310 75c62 32 47 116 2 126-28 6-40-29-15-48" fill="none" stroke="#df9389" stroke-width="18" stroke-linecap="round"/></svg>`},
@@ -59,13 +61,67 @@ let store=loadStore();
 let homeIntroDone=false,homeIntroPromise=null;
 function blankProfile(){return{unlocked:[],history:[],stats:{},questions:{},seq:0}}
 function normalizeProfile(value={}){return{unlocked:Array.isArray(value.unlocked)?[...new Set(value.unlocked)].filter(id=>KANJI.some(k=>k.id===id)):[],history:Array.isArray(value.history)?value.history:[],stats:value.stats&&typeof value.stats==='object'?value.stats:{},questions:value.questions&&typeof value.questions==='object'?value.questions:{},seq:Number(value.seq)||0}}
-function loadStore(){try{const raw=JSON.parse(localStorage.getItem('kanjiHakase')||'{}'),legacy=normalizeProfile({unlocked:raw.unlocked,history:raw.history}),profiles=raw.profiles&&typeof raw.profiles==='object'?raw.profiles:{tama:legacy,mado:blankProfile()};return{activeProfile:['tama','mado'].includes(raw.activeProfile)?raw.activeProfile:'tama',profiles:{tama:normalizeProfile(profiles.tama),mado:normalizeProfile(profiles.mado)},settings:{choices:Math.max(2,Math.min(3,Number(raw.settings?.choices)||3)),autoVoice:raw.settings?.autoVoice!==false}}}catch{return{activeProfile:'tama',profiles:{tama:blankProfile(),mado:blankProfile()},settings:{choices:3,autoVoice:true}}}}
+function loadStore(){try{const raw=JSON.parse(localStorage.getItem('kanjiHakase')||'{}'),legacy=normalizeProfile({unlocked:raw.unlocked,history:raw.history}),profiles=raw.profiles&&typeof raw.profiles==='object'?raw.profiles:{tama:legacy,mado:blankProfile()};return{activeProfile:['tama','mado'].includes(raw.activeProfile)?raw.activeProfile:'tama',profiles:{tama:normalizeProfile(profiles.tama),mado:normalizeProfile(profiles.mado)},settings:{choices:Math.max(1,Math.min(3,Number(raw.settings?.choices)||3)),autoVoice:raw.settings?.autoVoice!==false}}}catch{return{activeProfile:'tama',profiles:{tama:blankProfile(),mado:blankProfile()},settings:{choices:3,autoVoice:true}}}}
 function profile(){return store.profiles[store.activeProfile]}
 function save(){localStorage.setItem('kanjiHakase',JSON.stringify(store))}
-function show(name){lessonRun++;if(name!=="learn")previewMode=false;$(".brand").hidden=name==="home";$("#previewControls").hidden=!previewMode;$("#nextButton").hidden=previewMode;clearTimeout(celebrationTimer);if(name!=='quiz')state.practice=false;if(name==='home'){updateHomeProfiles();sessionCompleted=0;state.practice=false;$('#practiceStatus').textContent=''}state.audioToken++;if(state.currentAudio){state.currentAudio.pause();state.currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();$$('.view').forEach(v=>v.classList.remove('active'));$('#'+name+'View').classList.add('active');state.step=name;$('#progressFill').style.width=name==='learn'?'30%':name==='quiz'?`${45+(state.quizIndex/state.quiz.length)*45}%`:name==='result'?'100%':'0%';const nav=$('#topNavigation');nav.hidden=name==='home';nav.textContent='はじめにもどる';nav.dataset.action='home'}
+function show(name){lessonRun++;if(name!=="learn")previewMode=false;$(".brand").hidden=name==="home";$("#previewControls").hidden=!previewMode;$("#nextButton").hidden=previewMode;clearTimeout(celebrationTimer);if(name!=='quiz')state.practice=false;if(name==='home'){updateHomeProfiles();sessionCompleted=0;state.practice=false;$('#practiceStatus').textContent=''}state.audioToken++;stopCurrentAudio();if('speechSynthesis'in window)speechSynthesis.cancel();$$('.view').forEach(v=>v.classList.remove('active'));$('#'+name+'View').classList.add('active');state.step=name;$('#progressFill').style.width=name==='learn'?'30%':name==='quiz'?`${45+(state.quizIndex/state.quiz.length)*45}%`:name==='result'?'100%':'0%';const nav=$('#topNavigation');nav.hidden=name==='home';nav.textContent='はじめにもどる';nav.dataset.action='home'}
 function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
-function play(file){const token=++state.audioToken;if(state.currentAudio)state.currentAudio.pause();if('speechSynthesis'in window)speechSynthesis.cancel();return new Promise(resolve=>{const audio=new Audio(A+file);state.currentAudio=audio;let settled=false;const done=ok=>{if(settled)return;settled=true;if(state.currentAudio===audio)state.currentAudio=null;resolve(ok&&token===state.audioToken)};audio.addEventListener('ended',()=>done(true),{once:true});audio.addEventListener('error',()=>done(false),{once:true});audio.play().catch(()=>done(false))})}
-function speak(text,force=false){text=String(text).replace(/□に はいる/g,'しかくに あてはまる').replace(/□/g,'しかく');if((!force&&!store.settings.autoVoice)||!('speechSynthesis'in window))return Promise.resolve(true);const token=++state.audioToken;if(state.currentAudio){state.currentAudio.pause();state.currentAudio=null}speechSynthesis.cancel();return new Promise(resolve=>{const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';u.rate=.82;u.pitch=1.25;u.onend=u.onerror=()=>resolve(token===state.audioToken);speechSynthesis.speak(u)})}
+// Resolve an interrupted recording as cancellation, not a playback failure.
+let cancelRecording=null;
+function stopCurrentAudio(){
+ if(cancelRecording){cancelRecording();return;}
+ if(state.currentAudio){state.currentAudio.pause();state.currentAudio=null;}
+}
+function play(file,{continueOnFailure=false,timeoutMs=0}={}){
+ const token=++state.audioToken;stopCurrentAudio();
+ if('speechSynthesis'in window)speechSynthesis.cancel();
+ return new Promise(resolve=>{
+  let audio=null,settled=false,timer=null;
+  const done=(result)=>{
+   if(settled)return;settled=true;clearTimeout(timer);
+   if(cancelRecording===cancel)cancelRecording=null;
+   if(state.currentAudio===audio)state.currentAudio=null;
+   if(result!=='ended'&&audio)audio.pause();
+   resolve(token===state.audioToken&&(result==='ended'||(result==='failed'&&continueOnFailure)));
+  };
+  const cancel=()=>done('cancelled');
+  try{
+   audio=new Audio(A+file);state.currentAudio=audio;cancelRecording=cancel;
+   audio.addEventListener('ended',()=>done('ended'),{once:true});
+   audio.addEventListener('error',()=>done('failed'),{once:true});
+   if(timeoutMs)timer=setTimeout(()=>done('failed'),timeoutMs);
+   Promise.resolve(audio.play()).catch(()=>done('failed'));
+  }catch(e){done('failed');}
+ });
+}
+function speak(text,force=false){text=String(text).replace(/□に はいる/g,'しかくに あてはまる').replace(/□/g,'しかく');if((!force&&!store.settings.autoVoice)||!('speechSynthesis'in window))return Promise.resolve(true);const token=++state.audioToken;stopCurrentAudio();speechSynthesis.cancel();return new Promise(resolve=>{const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';u.rate=.82;u.pitch=1.25;u.onend=u.onerror=()=>resolve(token===state.audioToken);speechSynthesis.speak(u)})}
+// v7: recorded fixed prompts with the same autoVoice/force semantics as speak().
+// Only a real playback failure falls back to browser speech; navigation or another
+// sound invalidates the token and must never restart the old prompt.
+async function recordedVoice(file,text,force=false){
+ if(!force&&!store.settings.autoVoice)return true;
+ const expectedToken=state.audioToken+1;
+ const completed=await play(file,{timeoutMs:15000});
+ if(completed)return true;
+ if(state.audioToken!==expectedToken)return false;
+ return speak(text,force);
+}
+async function speakQuizPrompt(index,current){
+ const q=state.quiz[index],line=state.quizLine;
+ if(q.kind==='reading')return recordedVoice('hachupin_reading_quiz.mp3',line,true);
+ if(q.kind==='context')return recordedVoice(q.context.gap?'hachupin_reading_gap.mp3':'hachupin_reading_underlined.mp3',line,true);
+ if(q.kind==='stroke')return recordedVoice('hachupin_stroke_quiz.mp3',line,true);
+ if(q.kind==='kanji-choice'){
+  const r=q.exercise.relation;
+  return recordedVoice(r?(r==='はんたい'?'hachupin_opposite_kanji_gap.mp3':'hachupin_related_kanji_gap.mp3'):'hachupin_kanji_gap.mp3',line,true);
+ }
+ if(q.kind==='pair'){
+  // Preserve the variable word (not the answer) before the fixed instruction.
+  if(!await speak(q.pair.readings[q.side]+'。',true)||!current())return false;
+  return recordedVoice('hachupin_kanji_gap.mp3','□に はいる かんじを えらんでね。',true);
+ }
+ return speak(line,true);
+}
 function firstNewIndex(){const i=KANJI.findIndex(k=>!profile().unlocked.includes(k.id));return i<0?0:i}
 function reviewScore(id){const p=profile(),s=p.stats[id],rows=p.history.filter(h=>h.id===id),latest=rows[0];if(!s&&!latest)return 10000;const lastTime=Date.parse(s?.lastPracticed||latest?.date)||0,days=lastTime?Math.max(0,(Date.now()-lastTime)/86400000):30,attempts=Math.max(1,Number(s?.attempts)||rows.length||1),mistakes=Number(s?.mistakes)||rows.reduce((sum,h)=>sum+(Number(h.mistakes)||0),0),lastMistakes=Number(s?.lastMistakes??latest?.mistakes)||0,cleanStreak=Number(s?.cleanStreak)||0;return lastMistakes*120+(mistakes/attempts)*80+Math.min(days,30)*7-cleanStreak*10}
 function nextReviewIndex(current){const p=profile(),candidates=p.unlocked.map(id=>KANJI.findIndex(k=>k.id===id)).filter(i=>i>=0&&i!==current);if(!candidates.length)return current;return candidates.sort((a,b)=>reviewScore(KANJI[b].id)-reviewScore(KANJI[a].id)||a-b)[0]}
@@ -75,7 +131,7 @@ async function renderLesson(){show('learn');const run=lessonRun;updatePreviewCon
 replay.hidden = previewMode;
 replay.onclick = () => renderLesson();
 if (!isIPad) await wait(1000);
-if(previewMode&&previewMuted)return;while(state.step==='learn'&&state.lesson===lesson&&lessonRun===run){const completed=k.audio?await play(k.audio):await speak(k.narration,true);if(!completed||state.step!=='learn'||state.lesson!==lesson||lessonRun!==run)break;await wait(5000)}}
+if(previewMode&&previewMuted)return;while(state.step==='learn'&&state.lesson===lesson&&lessonRun===run){const completed=k.audio?(k.audio.startsWith('hachupin_origin_')?await recordedVoice(k.audio,k.narration,true):await play(k.audio)):await speak(k.narration,true);if(!completed||state.step!=='learn'||state.lesson!==lesson||lessonRun!==run)break;await wait(5000)}}
 // Original practice sentences for common readings in context.
 const CONTEXT_READINGS = {
  hi: {before:'げつよう', word:'日', after:'に がっこうへ いく。', reading:'び', distractors:['ひ','にち']},
@@ -105,23 +161,24 @@ function beginQuiz(){
  const index=state.lesson;
  startQuestions([
   {kind:'sound',answer:index},{kind:'reading',answer:index},
-  ...readingQuestions(index),...strokeQuestions(index),...pairQuestions(index),
+  ...sequenceReadingQuestions(index,readingQuestions(index)),...strokeQuestions(index),...pairQuestions(index),
  ]);
 }
-async function repeatQuizLine(index){await wait(700);while(state.step==='quiz'&&state.quizIndex===index&&!state.answering){const completed=await speak(state.quizLine,true);if(!completed||state.step!=='quiz'||state.quizIndex!==index||state.answering)break;await wait(3800)}}
+async function repeatQuizLine(index){const run=lessonRun,mini=state.quiz[index]?.readingExampleIndex!==undefined,token=mini?++readingExamplePromptToken:0;const current=()=>state.step==='quiz'&&lessonRun===run&&state.quizIndex===index&&!state.answering&&(!mini||token===readingExamplePromptToken);await wait(700);while(current()){const completed=await speakQuizPrompt(index,current);if(!completed||!current())break;await wait(3800)}}
 // K11: 誤答の選択肢に「別の正しい読み」「同じ読みで読める別の字」を入れない。
 const ALT_READINGS={'一':['ひと'],'口':['こう'],'先':['せん'],'正':['せい'],'生':['しょう'],'天':['あめ'],'二':['じ'],'足':['た']};
 const SAME_SOUND_GROUPS=[['三','山'],['人','一'],['千','先','川'],['生','正','青'],['小','生','正','青','上'],['校','口'],['雨','天'],['字','耳','二'],['夕','右'],['虫','中']];
 function confusableChoice(q,i){
  const answer=KANJI[q.answer],other=KANJI[i];
- if(q.kind==='reading')return (ALT_READINGS[answer.char]||[]).includes(other.reading);
- return SAME_SOUND_GROUPS.some(g=>g.includes(answer.char)&&g.includes(other.char));
+ if(q.kind==='reading')return knownReadingForms(answer.char).includes(other.reading);
+ return knownReadingForms(other.char).includes(answer.reading)||SAME_SOUND_GROUPS.some(g=>g.includes(answer.char)&&g.includes(other.char));
 }
-function renderQuiz(replayStroke=false){show('quiz');$('#quizSkip').hidden=!state.practice;state.answering=false;const q=state.quiz[state.quizIndex],k=KANJI[q.answer],index=state.quizIndex,cue=k.cue||k.reading;$('#quizCounter').textContent=`${state.quizIndex+1} / ${state.quiz.length}`;$('#quizType').classList.toggle('pair-quiz-type',q.kind==='pair');$('#quizType').textContent=q.kind==='sound'?'よみ → かんじ':'かんじ → よみ';$('#quizPrompt').textContent=q.kind==='sound'?`「${cue}」は、どの かんじ？`:`「${k.char}」は、なんと よむ？`;$('#quizSound').style.display='none';$('#quizFeedback').textContent='';
+function renderQuiz(replayStroke=false){show('quiz');$('#quizSkip').hidden=!state.practice;state.answering=false;const q=state.quiz[state.quizIndex],k=KANJI[q.answer],index=state.quizIndex,cue=k.cue||k.reading;$('#quizView').classList.toggle('reading-example-quiz',q.readingExampleIndex!==undefined);$('#quizCounter').textContent=`${state.quizIndex+1} / ${state.quiz.length}`;$('#quizType').classList.toggle('pair-quiz-type',q.kind==='pair');$('#quizType').textContent=q.kind==='sound'?'よみ → かんじ':'かんじ → よみ';$('#quizPrompt').textContent=q.kind==='sound'?`「${cue}」は、どの かんじ？`:`「${k.char}」は、なんと よむ？`;$('#quizSound').style.display='none';$('#quizFeedback').textContent='';
  if(q.kind==='pair'){renderPairQuestion(q);return}
  if(q.kind==='stroke'){renderStrokeQuestion(q,!state.practice||replayStroke);return}
  if(q.kind==='context'){renderContextChoices(q,index);return}
- const count=Number(store.settings.choices),other=KANJI.map((_,i)=>i).filter(i=>i!==q.answer&&KANJI[i].reading!==k.reading&&!confusableChoice(q,i)).sort(()=>Math.random()-.5);let ids=count===3&&q.answer<3?(q.kind==='sound'?[2,0,1]:[1,2,0]):[q.answer,...other.slice(0,count-1)].sort(()=>Math.random()-.5);const box=$('#choices');box.style.gridTemplateColumns=`repeat(${count},1fr)`;box.innerHTML='';ids.forEach(i=>{const b=document.createElement('button');b.className='choice '+(q.kind==='reading'?'reading':'');b.textContent=q.kind==='sound'?KANJI[i].char:KANJI[i].reading;b.onclick=()=>answer(i,b);box.appendChild(b)});const options=ids.map(i=>KANJI[i].reading).join('、');state.quizLine=q.kind==='sound'?`${cue}は、どのかんじでしょうか？ただしいものをえらんでね。`:`このかんじは、なんとよむ？ただしいものをえらんでね。`;/* N09: 選択肢は読み上げない */repeatQuizLine(index)}
+ if(q.kind==='kanji-choice'){renderTextbookKanjiChoice(q);return}
+ const count=Number(store.settings.choices),other=KANJI.map((_,i)=>i).filter(i=>i!==q.answer&&KANJI[i].reading!==k.reading&&!confusableChoice(q,i)).sort(()=>Math.random()-.5);const unique=q.kind==='reading'?other.filter((i,j)=>other.findIndex(n=>KANJI[n].reading===KANJI[i].reading)===j):other;let ids=[q.answer,...unique.slice(0,count-1)].sort(()=>Math.random()-.5);const box=$('#choices');box.style.gridTemplateColumns=`repeat(${count},1fr)`;box.innerHTML='';ids.forEach(i=>{const b=document.createElement('button');b.className='choice '+(q.kind==='reading'?'reading':'');b.textContent=q.kind==='sound'?KANJI[i].char:KANJI[i].reading;b.onclick=()=>answer(i,b);box.appendChild(b)});const options=ids.map(i=>KANJI[i].reading).join('、');state.quizLine=q.kind==='sound'?`${cue}は、どのかんじでしょうか？ただしいものをえらんでね。`:`このかんじは、なんとよむ？ただしいものをえらんでね。`;/* N09: 選択肢は読み上げない */repeatQuizLine(index)}
 function renderContextChoices(question,index){
  const {before,word,after,reading,distractors,gap}=question.context;
  $('#quizType').textContent=gap?'よみがなを たそう':'ぶんの なかの よみ';
@@ -132,7 +189,7 @@ function renderContextChoices(question,index){
  instruction.textContent=gap?'□に はいる ひらがなを えらんでね。':'せんの ところは、なんと よむ？';
  const sentence=document.createElement('span');
  sentence.className='context-sentence';
- sentence.append(before,target,after);
+ appendStudySentence(sentence,before,target,after,word,question.answer);
  if(gap){
   const fragment=document.createElement('span');
   fragment.className='reading-gap';
@@ -140,7 +197,7 @@ function renderContextChoices(question,index){
   sentence.append(fragment);
  }
  $('#quizPrompt').replaceChildren(instruction,sentence);
- const options=[reading,...distractors.slice(0,store.settings.choices-1)];
+ const options=[reading,...safeContextDistractors(KANJI[question.answer].char,question.context).slice(0,store.settings.choices-1)];
  const position=Math.floor(Math.random()*options.length);
  [options[0],options[position]]=[options[position],options[0]];
  const box=$('#choices');
@@ -149,7 +206,7 @@ function renderContextChoices(question,index){
   const button=document.createElement('button');
   button.className='choice reading';
   button.textContent=option;
-  button.onclick=()=>answer(option===reading?question.answer:-1,button);
+  button.onclick=()=>answer(readingVariants(question.context).includes(option)?question.answer:-1,button);
   return button;
  }));
  state.quizLine=instruction.textContent;/* N09: 選択肢は読み上げない */
@@ -157,11 +214,18 @@ function renderContextChoices(question,index){
 }
 function advanceQuiz(){
  state.quizIndex++;
- if(state.quizIndex<state.quiz.length)renderQuiz();
- else finishQuiz();
+ if(state.quizIndex<state.quiz.length){
+  const next=state.quiz[state.quizIndex];
+  if(next.readingExampleIndex!==undefined){
+   if(!next.readingExampleContinuation){openQueuedReadingExample(next);return;}
+   // The preceding quiz used the same introduced sentence. Keep the quiz, skip only the repeat introduction.
+   noteAsked(next);
+  }
+  renderQuiz();
+ } else finishQuiz();
 }
 $('#quizSkip').onclick=()=>{if(state.practice&&state.step==='quiz')advanceQuiz();};
-async function answer(i,button){const run=lessonRun;if(state.answering)return;state.answering=true;const q=state.quiz[state.quizIndex],k=KANJI[q.answer],ok=i===q.answer;noteAnswer(q,ok);if(ok){$$('#choices button').forEach(b=>b.disabled=true);button.classList.add('correct');state.score++;$('#quizFeedback').textContent='せいかい！ よくできたね。';const completed=await play(COMMON.correct);if(!completed||lessonRun!==run)return;if(CORRECT_PRAISE){const said=await speak(CORRECT_PRAISE);if(!said||state.step!=='quiz')return}await wait(350);if(lessonRun===run)advanceQuiz()}else{button.disabled=true;button.classList.add('wrong');state.mistakes++;$('#quizFeedback').textContent=q.kind==='sound'?`ヒント：「${k.reading}」の かたちは どれかな？`:q.kind==='pair'?'ヒント：□の うえの よみを みてみよう。':q.kind==='stroke'?'ヒント：かきじゅんを おもいだそう。':q.kind==='context'?'ヒント：まえと うしろの ことばも みてみよう。':'ヒント：えを おもいだして、もういちど えらぼう。';state.answering=false;const completed=await play(COMMON.retry);if(completed&&lessonRun===run&&!state.answering){$('#quizFeedback').textContent='もういちど えらんでね。';button.classList.remove('wrong');repeatQuizLine(state.quizIndex)}}}
+async function answer(i,button){const run=lessonRun;if(state.answering)return;state.answering=true;const q=state.quiz[state.quizIndex],k=KANJI[q.answer],ok=i===q.answer;if(q.readingExampleIndex!==undefined)readingExamplePromptToken++;noteAnswer(q,ok);if(ok){$$('#choices button').forEach(b=>b.disabled=true);button.classList.add('correct');state.score++;$('#quizFeedback').textContent='せいかい！ よくできたね。';const completed=await play(COMMON.correct,{continueOnFailure:true,timeoutMs:12000});if(!completed||lessonRun!==run)return;if(CORRECT_PRAISE){const said=await speak(CORRECT_PRAISE);if(!said||state.step!=='quiz')return}await wait(350);if(lessonRun===run)advanceQuiz()}else{button.disabled=true;button.classList.add('wrong');state.mistakes++;$('#quizFeedback').textContent=q.kind==='sound'?`ヒント：「${k.reading}」の かたちは どれかな？`:(q.kind==='pair'||q.kind==='kanji-choice')?'ヒント：□の うえの よみを みてみよう。':q.kind==='stroke'?'ヒント：かきじゅんを おもいだそう。':q.kind==='context'?'ヒント：まえと うしろの ことばも みてみよう。':'ヒント：えを おもいだして、もういちど えらぼう。';state.answering=false;const completed=await play(COMMON.retry);if(completed&&lessonRun===run&&!state.answering){$('#quizFeedback').textContent='もういちど えらんでね。';button.classList.remove('wrong');repeatQuizLine(state.quizIndex)}}}
 function finishQuiz(){
  if(!state.practice){
   const character=KANJI[state.lesson];
@@ -179,7 +243,7 @@ function finish(writingCount=0){if(state.practice){
  show('home');
  $('#practiceStatus').textContent=count?count+'もん れんしゅうしたよ！':'れんしゅうを おわったよ。';
  return;
-}const p=profile(),k=KANJI[state.lesson],isNew=!p.unlocked.includes(k.id),now=new Date();if(isNew)p.unlocked.push(k.id);p.history.unshift({date:now.toISOString(),kanji:k.char,id:k.id,mistakes:state.mistakes});p.history=p.history.slice(0,60);const previous=p.stats[k.id]||{attempts:0,mistakes:0,cleanStreak:0};p.stats[k.id]={attempts:previous.attempts+1,mistakes:previous.mistakes+state.mistakes,lastMistakes:state.mistakes,cleanStreak:state.mistakes===0?(previous.cleanStreak||0)+1:0,lastPracticed:now.toISOString()};save();show('result');$('#resultTitle').textContent=isNew?'あたらしい かんじを おぼえたよ！':'もういちど できたね！';$('#resultSummary').textContent=`「${k.char}（${k.reading}）」を ${state.quiz.length+writingCount}もん れんしゅうしたよ。`;$('#resultBadges').innerHTML=`<div class="badge">${k.char}</div>`;sessionCompleted++;if(sessionCompleted>=10){celebrateSession();return}const hasNext=KANJI.some(x=>!p.unlocked.includes(x.id)),next=$('#nextNewButton');next.hidden=false;next.textContent=hasNext?'つぎの かんじ':'べつの かんじへ';next.dataset.action=hasNext?'next-new':'review-other';const line=isNew?(hasNext?'あたらしいかんじをおぼえたよ！つぎのかんじにいく？':'あたらしいかんじをおぼえたよ！べつのかんじも、れんしゅうする？'):'もういちどできたね！つぎは、べつのかんじをれんしゅうする？';speak(line,true)}
+}const p=profile(),k=KANJI[state.lesson],isNew=!p.unlocked.includes(k.id),now=new Date();if(isNew)p.unlocked.push(k.id);p.history.unshift({date:now.toISOString(),kanji:k.char,id:k.id,mistakes:state.mistakes});p.history=p.history.slice(0,60);const previous=p.stats[k.id]||{attempts:0,mistakes:0,cleanStreak:0};p.stats[k.id]={attempts:previous.attempts+1,mistakes:previous.mistakes+state.mistakes,lastMistakes:state.mistakes,cleanStreak:state.mistakes===0?(previous.cleanStreak||0)+1:0,lastPracticed:now.toISOString()};save();show('result');$('#resultTitle').textContent=isNew?'あたらしい かんじを おぼえたよ！':'もういちど できたね！';$('#resultSummary').textContent=`「${k.char}（${k.reading}）」を ${state.quiz.length+writingCount}もん れんしゅうしたよ。`;$('#resultBadges').innerHTML=`<div class="badge">${k.char}</div>`;sessionCompleted++;if(sessionCompleted>=10){celebrateSession();return}const hasNext=KANJI.some(x=>!p.unlocked.includes(x.id)),next=$('#nextNewButton');next.hidden=false;next.textContent=hasNext?'つぎの かんじ':'べつの かんじへ';next.dataset.action=hasNext?'next-new':'review-other';const line=isNew?(hasNext?'あたらしいかんじをおぼえたよ！つぎのかんじにいく？':'あたらしいかんじをおぼえたよ！べつのかんじも、れんしゅうする？'):'もういちどできたね！つぎは、べつのかんじをれんしゅうする？';if(isNew&&hasNext)recordedVoice('stampin_new_kanji_next_preview.mp3','たいへんよくできました。新しい漢字をおぼえたよ、あたらしい漢字に行く？',true);else if(!isNew)recordedVoice('stampin_review_other_preview.mp3','もういちどできたね。たいへんよくできました。別の漢字を練習する？',true);else speak(line,true)}
 function renderAlbum(){show('album');const learned=profile().unlocked.map(id=>KANJI.find(k=>k.id===id)).filter(Boolean);$('#albumGrid').innerHTML=learned.length?learned.map(k=>`<button class="album-card" data-replay="${k.id}" aria-label="${k.char}、${k.reading}を ふくしゅう"><span class="kanji">${k.char}</span><small>${k.reading}</small></button>`).join(''):'<p class="empty-album">まだ かんじは ありません。ひとつ おぼえると ここに ならぶよ。</p>';$$('[data-replay]').forEach(b=>b.onclick=()=>{state.lesson=KANJI.findIndex(k=>k.id===b.dataset.replay);renderLesson()})}
 function renderSettings(){show('settings');$('#profileSelect').value=store.activeProfile;$('#choiceCount').value=store.settings.choices;$('#autoVoice').checked=store.settings.autoVoice;updateProfileStatus();renderLearnedFlags()}
 function updateProfileStatus(){const p=profile(),name=store.activeProfile==='tama'?'たまちゃん':'まどちゃん';$('#profileStatus').textContent=`${name}：${p.unlocked.length}もじ がくしゅうずみ`}
@@ -207,7 +271,7 @@ function renderLearnedFlags(){
 }
 function resetProfile(){const name=store.activeProfile==='tama'?'たまちゃん':'まどちゃん';if(!confirm(`${name}の がくしゅうきろくを すべて けしますか？`))return;store.profiles[store.activeProfile]=blankProfile();save();updateProfileStatus();renderLearnedFlags();alert(`${name}の きろくを リセットしました`)}
 function exportData(){const blob=new Blob([JSON.stringify(store,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kanji-hakase-backup.json';a.click();URL.revokeObjectURL(a.href)}
-function action(name){({'practice-writing':()=>openWriting(),'practice-dictation':()=>openWriting(0,'dictation'),'practice-pair':()=>startPractice('pair'),'practice-context':()=>startPractice('context'),'practice-stroke':()=>startPractice('stroke'),'parent-preview':()=>openPreview('settings'),'preview-voice':()=>{if(previewMode){previewMuted=!previewMuted;renderLesson()}},'preview-next':()=>movePreview(1),'preview-previous':()=>movePreview(-1),'preview-first':()=>{if(previewMode){state.lesson=0;renderLesson()}},'preview-close':()=>{if(previewReturn==='settings')renderSettings();else show('home')},home:()=>show('home'),album:renderAlbum,settings:renderSettings,start,freeplay:renderAlbum,next:beginQuiz,'next-new':()=>{state.lesson=firstNewIndex();renderLesson()},'review-other':()=>{state.lesson=nextReviewIndex(state.lesson);renderLesson()},'repeat-char':renderLesson,'reset-profile':resetProfile,export:exportData}[name]||(()=>{}))()}
+function action(name){({'practice-writing':()=>openWriting(),'practice-dictation':startTextbookDictation,'practice-kanji-choice':()=>startPractice('kanji-choice'),'practice-pair':()=>startPractice('pair'),'practice-context':()=>startPractice('context'),'practice-stroke':()=>startPractice('stroke'),'parent-preview':()=>openPreview('settings'),'preview-voice':()=>{if(previewMode){previewMuted=!previewMuted;renderLesson()}},'preview-next':()=>movePreview(1),'preview-previous':()=>movePreview(-1),'preview-first':()=>{if(previewMode){state.lesson=0;renderLesson()}},'preview-close':()=>{if(previewReturn==='settings')renderSettings();else show('home')},home:()=>show('home'),album:renderAlbum,settings:renderSettings,start,freeplay:renderAlbum,next:beginQuiz,'reading-examples-quiz':startReadingExampleQuiz,'next-new':()=>{state.lesson=firstNewIndex();renderLesson()},'review-other':()=>{state.lesson=nextReviewIndex(state.lesson);renderLesson()},'repeat-char':renderLesson,'reset-profile':resetProfile,export:exportData}[name]||(()=>{}))()}
 $$('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));
 function updateHomeProfiles(){
  for(const button of $$('[data-home-profile]')){

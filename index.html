@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="かんじはかせ">
   <title>かんじはかせになろう！</title>
   <link rel="stylesheet" href="styles.css?v=home-settings-1">
+  <link rel="stylesheet" href="reading-examples.css?v=audit5">
 </head>
 <body>
   <main class="app-shell">
@@ -26,12 +27,13 @@
           <button type="button" class="secondary" data-home-profile="mado" aria-pressed="false">まどちゃん</button>
         </div>
         <div class="hero-actions">
-          <button class="primary big" data-action="start">1つづつかんじをまなぶ</button>
+          <button class="primary big" data-action="start">ひとつずつ かんじを まなぶ</button>
           <button class="secondary big" data-action="freeplay">まなんだかんじ</button>
         </div>
         <div class="hero-actions" aria-label="れんしゅう">
           <button class="secondary" data-action="practice-pair">はんたいご・たいおうご</button>
           <button class="secondary" data-action="practice-context">ぶんの なかの よみ</button>
+          <button class="secondary" data-action="practice-kanji-choice">かんじを えらぶ</button>
           <button class="secondary" data-action="practice-stroke">かきじゅん</button>
           <button class="secondary" data-action="practice-writing">なぞりがき</button>
           <button class="secondary" data-action="practice-dictation">かきとり</button>
@@ -87,6 +89,23 @@
             <button class="ghost" data-action="preview-close">みるのを おわる</button>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section id="readingExamplesView" class="view reading-examples-layout" aria-labelledby="readingExamplesTitle">
+      <div class="lesson-card reading-examples-card">
+        <header class="reading-examples-header">
+          <h2 id="readingExamplesTitle">このかんじの よみかた</h2>
+          <span id="readingExamplesCharacter" class="reading-examples-character"></span>
+          <span id="readingExamplesCounter" class="reading-examples-counter"></span>
+        </header>
+        <div class="reading-examples-body">
+          <div class="reading-examples-art">
+            <img id="readingExamplesImage" alt="" draggable="false">
+          </div>
+          <div id="readingExamplesList" class="reading-examples-list"></div>
+        </div>
+        <button class="primary" id="readingExamplesNext" data-action="reading-examples-quiz">もんだいへ</button>
       </div>
     </section>
 
@@ -173,7 +192,7 @@
         </details>
         <label>学習する子 <select id="profileSelect"><option value="tama">たまちゃん</option><option value="mado">まどちゃん</option></select></label>
         <label>問題の選択肢 <select id="choiceCount"><option value="1">1択</option><option value="2">2択</option><option value="3" selected>3択</option></select></label>
-        <label class="toggle"><input id="autoVoice" type="checkbox" checked><span>選択肢を表示時に読み上げる</span></label>
+        <label class="toggle"><input id="autoVoice" type="checkbox" checked><span>音声の自動読み上げ</span></label>
         <div class="settings-actions"><button class="secondary" data-action="export">履歴を書き出す</button><label class="secondary file-button">履歴を読み込む<input id="importFile" type="file" accept="application/json"></label></div>
         <div class="reset-profile"><button class="danger-button" data-action="reset-profile">選択中の子の履歴をリセット</button><span id="profileStatus"></span></div>
         <p>履歴はこの端末内に保存されます。書き出したJSONを別端末で読み込むと引き継げます。</p>
@@ -181,14 +200,22 @@
     </section>
   </main>
   <script src="shared-art.js?v=parent-review-2"></script>
-  <script src="extra-kanji.js?v=parent-review-2"></script>
+  <script src="extra-kanji.js?v=audit5"></script>
   <script src="origin-lessons.js?v=parent-review-2"></script>
   <script src="reviewed-lessons.js?v=parent-review-2"></script>
   <script src="stroke-data-76.js?v=1"></script>
   <script src="reading-data-76.js?v=1"></script>
-  <script src="stroke-practice.js?v=5"></script>
-  <script src="practice-modes.js?v=4"></script>
-  <script src="writing-practice.js?v=practice-skip-1"></script>
-  <script src="app.js?v=home-profiles-1"></script>
+  <script src="stroke-practice.js?v=audit7"></script>
+  <script src="practice-modes.js?v=audit5"></script>
+  <script src="writing-practice.js?v=audit7"></script>
+  <script src="reading-examples-data.js?v=audit5"></script>
+  <script src="reading-examples.js?v=audit7"></script>
+  <script src="textbook-practice-data.js?v=audit5"></script>
+  <script src="textbook-practice.js?v=audit7"></script>
+  <script src="study-revisions-data.js?v=audit7"></script>
+  <script src="reading-aids-data.js?v=audit7"></script>
+  <script src="study-distractors-data.js?v=audit7"></script>
+  <script src="study-revisions.js?v=audit6"></script>
+  <script src="app.js?v=audit8"></script>
 </body>
 </html>

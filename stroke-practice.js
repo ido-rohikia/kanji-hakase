@@ -8,17 +8,20 @@ const STROKES={
 };
 
 async function animateStrokePaths(paths, isCurrent){
- const counts=['いち','に','さん','し','ご','ろく','しち','はち','きゅう','じゅう'];
+ const counts=['いち','に','さん','し','ご','ろく','しち','はち','きゅう','じゅう','じゅういち','じゅうに'];
  paths.forEach(path=>{path.style.visibility='hidden'});
  for(const [i,path] of paths.entries()){
   if(!isCurrent())return;
   const length=path.getTotalLength();
   path.style.visibility='';
   path.style.strokeDasharray=length+' '+length;
-  speak(counts[i]||String(i+1));
-  await path.animate([{strokeDashoffset:length},{strokeDashoffset:0}],{duration:700}).finished;
-  path.style.strokeDasharray='';
-  await wait(300);
+  // Retain the 700ms drawing and 300ms minimum pause, but do not cut long count clips.
+  const countVoice=counts[i]?recordedVoice('hachupin_stroke_count_'+String(i+1).padStart(2,'0')+'.mp3',counts[i]):speak(String(i+1));
+  await Promise.all([countVoice,(async()=>{
+   await path.animate([{strokeDashoffset:length},{strokeDashoffset:0}],{duration:700}).finished;
+   path.style.strokeDasharray='';
+   await wait(300);
+  })()]);
  }
 }
 

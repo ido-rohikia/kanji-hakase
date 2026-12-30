@@ -4,7 +4,7 @@ const WORD_PAIRS = [
  {words:['左','右'], readings:['ひだり','みぎ'], relation:'はんたい'},
  {words:['大','小'], readings:['おおきい','ちいさい'], endings:['きい','さい'], relation:'はんたい'},
  {words:['入','出'], readings:['はいる','でる'], endings:['る','る'], relation:'はんたい'},
- {words:['男','女'], readings:['おとこ','おんな'], relation:'なかま'},
+ {words:['男','女'], readings:['おとこ','おんな'], relation:'はんたい'},
  {words:['手','足'], readings:['て','あし'], relation:'なかま'},
 ];
 
@@ -23,7 +23,7 @@ function readingQuestions(index){
   questions.push({before,word,after,reading,distractors});
  }
  if(READING_GAPS[id])questions.push(READING_GAPS[id]);
- return questions.filter(context=>contextKanjiLearned(context,index)).map(context=>({kind:'context',answer:index,context}));
+ return questions.filter(context=>contextKanjiLearned(context,index)).map(context=>({kind:'context',answer:index,context:revisedContext(KANJI[index].char,context)}));
 }
 
 // N07/N08: 文の中の漢字は、そのレッスンの字か、学習済みの字だけにする。
@@ -62,7 +62,7 @@ function pairQuestions(index){
 }
 
 function startPractice(kind){
- const build={pair:pairQuestions,context:readingQuestions,stroke:strokeQuestions}[kind];
+ const build={pair:pairQuestions,context:textbookReadingQuestions,stroke:textbookStrokeQuestions,'kanji-choice':textbookKanjiQuestions}[kind];
  const learned=profile().unlocked;
  const questions=KANJI.flatMap((k,index)=>learned.includes(k.id)?build(index):[]);
  if(!questions.length){
@@ -77,7 +77,11 @@ function startPractice(kind){
  }
  // 前回までに出した問題は後ろへ回し、まだ出ていない・しばらく出ていない問題を先に選ぶ(同順位はランダム)。
  const rec=profile().questions||{};
- questions.sort((a,b)=>(rec[qkey(a)]?.seq||0)-(rec[qkey(b)]?.seq||0));
+ questions.sort((a,b)=>{
+  // Source strokes not yet seen get priority; afterwards keep the usual least-recent ordering.
+  const priority=q=>kind==='stroke'&&q.practiceOrigin==='textbook'&&!rec[qkey(q)]?.asked?0:1;
+  return priority(a)-priority(b)||(rec[qkey(a)]?.seq||0)-(rec[qkey(b)]?.seq||0);
+ });
  const picked=questions.slice(0,10);
  picked.forEach(noteAsked);
  $('#practiceStatus').textContent='';
@@ -106,7 +110,8 @@ function renderPairQuestion(question){
  $('#quizType').textContent=pair.relation==='はんたい'?'はんたいの ことば':'なかまの ことば';
  state.quizLine=pair.readings[side]+'。'+instruction.textContent;/* N09: 答えの読みは言わない */
  const learned=profile().unlocked;
- const extra=KANJI.find(k=>learned.includes(k.id)&&!pair.words.includes(k.char));
+ const extras=KANJI.filter(k=>learned.includes(k.id)&&!pair.words.includes(k.char));
+ const extra=extras[Math.floor(Math.random()*extras.length)];
  const options=[correct,pair.words[side],...(extra?[extra.char]:[])].slice(0,store.settings.choices);
  const position=Math.floor(Math.random()*options.length);
  [options[0],options[position]]=[options[position],options[0]];
@@ -126,12 +131,15 @@ function renderPairQuestion(question){
 // profile().questions[キー] = {kind,id,text,asked,correct,wrong,firstTry,seq,last,lastResult}
 function qkey(q){
  const id=KANJI[q.answer].id;
+ if(q.kind==='kanji-choice'||q.kind==='textbook-dictation')return q.kind+'|'+q.exercise.id;
+ if(q.kind==='context'&&q.practiceOrigin==='textbook')return 'ct|'+q.sourceIds[0];
  if(q.kind==='context'){const c=q.context;return 'c|'+id+'|'+(c.before||'')+c.word+(c.after||'')+(c.gap?'|'+c.gap:'');}
  if(q.kind==='pair')return 'p|'+q.pair.words.join('')+'|'+q.side;
  if(q.kind==='stroke')return 's|'+id+'|'+q.target;
  return q.kind+'|'+id;
 }
 function qtext(q){
+ if(q.kind==='kanji-choice'||q.kind==='textbook-dictation')return q.exercise.before+'['+q.exercise.reading+']'+q.exercise.after;
  if(q.kind==='context'){const c=q.context;return (c.before||'')+'['+c.word+']'+(c.after||'');}
  if(q.kind==='pair')return q.pair.words.join('・')+'('+q.side+')';
  if(q.kind==='stroke')return KANJI[q.answer].char+' '+(q.target+1)+'画め';

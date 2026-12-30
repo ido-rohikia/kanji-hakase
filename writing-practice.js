@@ -62,7 +62,158 @@ const WRITING_PROMPTS={
  tsuki: ['よるの そらに ','つき','が みえる。'],
  mizu: ['コップに ','みず','を いれる。'],
  hito: ['こうえんに ','ひと','が あつまる。'],
+ en:['ひゃく','えん','の パンを かう。'],
+ tama:['ビー','だま','が ころがる。'],
+ kane:['お','かね','を さいふに いれる。'],
+ kou:['がっ','こう','へ いく。'],
 };
+
+Object.assign(WRITING_PROMPTS,{
+  "tsuki": [
+    "よるの 空に ",
+    "つき",
+    "が 見える。"
+  ],
+  "hi_fire": [
+    "たきびの ",
+    "ひ",
+    "が 見える。"
+  ],
+  "mizu": [
+    "コップに ",
+    "みず",
+    "を 入れる。"
+  ],
+  "hayashi": [
+    "",
+    "はやし",
+    "の 中を あるく。"
+  ],
+  "hana": [
+    "赤い ",
+    "はな",
+    "が さく。"
+  ],
+  "sora": [
+    "青い ",
+    "そら",
+    "を みあげる。"
+  ],
+  "hyaku": [
+    "",
+    "ひゃく",
+    "円を 入れる。"
+  ],
+  "sen": [
+    "",
+    "せん",
+    "円さつを つかう。"
+  ],
+  "en": [
+    "百",
+    "えん",
+    "の パンを かう。"
+  ],
+  "tama": [
+    "ビー",
+    "だま",
+    "が ころがる。"
+  ],
+  "kane": [
+    "お",
+    "かね",
+    "を さいふに いれる。"
+  ],
+  "ue": [
+    "つくえの ",
+    "うえ",
+    "に 本を おく。"
+  ],
+  "hidari": [
+    "",
+    "ひだり",
+    "の 手を あげる。"
+  ],
+  "migi": [
+    "",
+    "みぎ",
+    "の 手を あげる。"
+  ],
+  "naka": [
+    "はこの ",
+    "なか",
+    "を 見る。"
+  ],
+  "dai": [
+    "",
+    "おお",
+    "きい 犬が いる。"
+  ],
+  "otoko": [
+    "",
+    "おとこ",
+    "の 子が はしる。"
+  ],
+  "onna": [
+    "",
+    "おんな",
+    "の 子が わらう。"
+  ],
+  "manabu": [
+    "学校で ",
+    "まな",
+    "ぶ。"
+  ],
+  "kou": [
+    "学",
+    "こう",
+    "へ いく。"
+  ],
+  "mura": [
+    "山に 小さな ",
+    "むら",
+    "が ある。"
+  ]
+});
+// Third audit: grade-1 kanji notation in selected legacy writing prompts.
+Object.assign(WRITING_PROMPTS,{
+  "kawa": [
+    "",
+    "かわ",
+    "で さかなを 見る。"
+  ],
+  "kuchi": [
+    "大きく ",
+    "くち",
+    "を あける。"
+  ],
+  "sora": [
+    "青い ",
+    "そら",
+    "を 見上げる。"
+  ],
+  "yuu": [
+    "",
+    "ゆう",
+    "やけを 見る。"
+  ],
+  "ao": [
+    "",
+    "あお",
+    "い 空が ひろがる。"
+  ],
+  "ashi": [
+    "くつに ",
+    "あし",
+    "を 入れる。"
+  ],
+  "kane": [
+    "お",
+    "かね",
+    "を さいふに 入れる。"
+  ]
+});
+
 
 function writingTraceFeedback(strokes, guides, endings){
  if(strokes.length!==guides.length)return guides.length+'かく かいてみよう。';
@@ -75,7 +226,7 @@ function writingTraceFeedback(strokes, guides, endings){
  return (endingMismatch+1)+'かくめの '+ending+'を みてみよう。';
 }
 
-function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
+function openWriting(index=0,phase='trace',mode=phase,onComplete=null,exercise=null){
  const dictation=phase==='dictation';
  const characters=KANJI.filter(k=>STROKES[k.id]&&k.id!=='ichi'
   && (onComplete || profile().unlocked.includes(k.id)));
@@ -91,6 +242,7 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
  const prompt=$('#writingPrompt'), padLabel=$('#writingPadLabel');
  $('#writingTitle').hidden=dictation;
  $('#writingInstruction').hidden=!dictation;
+ $('#writingInstruction').textContent=(exercise?.relation?(exercise.relation==='はんたい'?'はんたいの ことば。':'なかまの ことば。'):'')+'□のかんじをかいてみよう';
  padLabel.hidden=dictation;
  const modelPanel=model.parentElement;
  const panels=pad.closest('.writing-panels');
@@ -103,7 +255,8 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
  skipButton.textContent=onComplete?'つぎへ すすむ':'つぎのもんだいへ';
  skipButton.hidden=Boolean(onComplete);
  const proceed=()=>{
-  if(mode==='dictation')openWriting((index+1)%characters.length,'dictation');
+  if(exercise)openWriting(index,'dictation',mode,onComplete,exercise);
+  else if(mode==='dictation')openWriting((index+1)%characters.length,'dictation');
   else openWriting(index,'dictation',mode,onComplete);
  };
  let checking=false;
@@ -122,11 +275,11 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
  prompt.hidden=!dictation;
  prompt.replaceChildren();
  if(dictation){
-  const [before,reading,after]=WRITING_PROMPTS[character.id];
+  const [before,reading,after]=exercise?.prompt||WRITING_PROMPTS[character.id];
   const ruby=document.createElement('ruby'),rt=document.createElement('rt');
   rt.textContent=reading;
   ruby.append('□',rt);
-  prompt.append(before,ruby,after);
+  appendStudySentence(prompt,before,ruby,after,character.char,KANJI.findIndex(k=>k.char===character.char));
  }
  model.setAttribute('aria-label',character.char+'の おてほん');
  model.replaceChildren();
@@ -142,7 +295,7 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
  modeButton.hidden=!dictation||mode!=='dictation';
  modeButton.disabled=false;
  modeButton.textContent='なぞりがきへ';
- modeButton.onclick=()=>openWriting(index,'trace','dictation');
+ modeButton.onclick=()=>openWriting(index,'trace','dictation',null,exercise);
  const strokes=[];
  let active=null;
  function addPoint(event){
@@ -173,7 +326,10 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
  };
  function cancel(event){
   if(active?.id!==event.pointerId)return;
-  active.line.remove();
+  // A browser may cancel a drag or release capture before pointerup.
+  // Keep ink already drawn; discard only a cancelled tap with no movement.
+  if(active.points.length>1)strokes.push(active);
+  else active.line.remove();
   active=null;
  }
  pad.onpointercancel=cancel;
@@ -200,10 +356,10 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
    padLabel.textContent='かいた かんじ';
    feedback.textContent='ただしく かけたかな？';
    checkButton.hidden=true; // お手本を見たあとの「できた」は不要
-   nextButton.hidden=!onComplete;
-   nextButton.onclick=onComplete||(()=>openWriting((index+1)%characters.length,mode));
+   nextButton.hidden=!(onComplete||exercise);
+   nextButton.onclick=exercise?.next||onComplete||(()=>openWriting((index+1)%characters.length,mode));
    await play('writing-compare-long.wav');
-   if(current())speak('ただしく かけたかな？');
+   if(current())recordedVoice('hachupin_dictation_compare.mp3','ただしく かけたかな？');
    return;
   }
 
@@ -237,6 +393,7 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
  skipButton.onclick=()=>{
   if(active||checking)return;
   if(onComplete){proceed();return;}
+  if(exercise){exercise.next();return;}
   openWriting((index+1)%characters.length,mode);
  };
  // 不正解の声(約3.6秒)が、お手本の数え上げ音声で切られないよう、その間はお手本の再生を待つ
@@ -250,6 +407,6 @@ function openWriting(index=0,phase='trace',mode=phase,onComplete=null){
  }
  // C03: なぞり開始時に「かんじを かいてみよう。なぞって かこう」を読み上げてから、お手本をくり返す
  // 書き取り開始時: 「□の かんじを かいてみよう」を「しかくの かんじを かいてみよう」と読む
- if(dictation)speak('しかくの かんじを かいてみよう。');
- if(!dictation){Promise.race([speak('かんじを かいてみよう。なぞって かこう。'),wait(6000)]).then(()=>{if(current())repeat()})}
+ if(dictation)recordedVoice('hachupin_dictation_prompt.mp3','しかくの かんじを かいてみよう。');
+ if(!dictation){Promise.race([recordedVoice('hachupin_trace_prompt.mp3','かんじを かいてみよう。なぞって かこう。'),wait(6000)]).then(()=>{if(current())repeat()})}
 }
